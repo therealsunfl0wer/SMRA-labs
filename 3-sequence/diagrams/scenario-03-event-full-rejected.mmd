@@ -31,6 +31,9 @@ sequenceDiagram
         SS-->>API: SignupRejected(EVENT_FULL)
         API-->>UI: 409 Conflict
         UI-->>M: showError("Event full")
+        deactivate SS
+        deactivate API
+        deactivate UI
     end
     opt capacity remains available
         SR-->>SS: SignupCreated(signupId)
@@ -38,7 +41,7 @@ sequenceDiagram
         SS-->>API: SignupCreated(signupId)
         API-->>UI: 201 Created
         UI-->>M: showSignupConfirmation()
+        deactivate SS
+        deactivate API
+        deactivate UI
     end
-    deactivate SS
-    deactivate API
-    deactivate UI

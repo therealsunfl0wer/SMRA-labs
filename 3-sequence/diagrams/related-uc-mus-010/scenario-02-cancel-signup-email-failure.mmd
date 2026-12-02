@@ -45,6 +45,7 @@ sequenceDiagram
             activate Email
             break Email Service reports delivery failure
                 Email-->>NS: deliveryFailed(reason)
+                deactivate Email
                 NS->>NR: save(Notification(signupId, bandId, eventId, email, failed))
                 activate NR
                 NR-->>NS: Notification(id)
@@ -59,6 +60,7 @@ sequenceDiagram
                 deactivate UI
             end
             Email-->>NS: deliveryAccepted(messageId)
+            deactivate Email
             NS->>NR: save(Notification(signupId, bandId, eventId, email, sent))
             activate NR
             NR-->>NS: Notification(id)

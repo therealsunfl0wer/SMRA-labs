@@ -32,6 +32,9 @@ sequenceDiagram
         SS-->>API: SignupRejected(ALREADY_SIGNED_UP)
         API-->>UI: 409 Conflict
         UI-->>M: showError("Already signed up for this event")
+        deactivate SS
+        deactivate API
+        deactivate UI
     end
     opt initial check found no matching Signup
         SS->>SR: createIfUniqueAndCapacityAvailable(musicianId, eventId)
@@ -42,13 +45,16 @@ sequenceDiagram
             SS-->>API: SignupRejected(ALREADY_SIGNED_UP)
             API-->>UI: 409 Conflict
             UI-->>M: showError("Already signed up for this event")
+            deactivate SS
+            deactivate API
+            deactivate UI
         end
         SR-->>SS: SignupCreated(signupId)
         deactivate SR
         SS-->>API: SignupCreated(signupId)
         API-->>UI: 201 Created
         UI-->>M: showSignupConfirmation()
+        deactivate SS
+        deactivate API
+        deactivate UI
     end
-    deactivate SS
-    deactivate API
-    deactivate UI
