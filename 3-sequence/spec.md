@@ -1,147 +1,182 @@
-# Rent-a-Gig Platform Specification
+# Rent-a-Gig Sequence Specification
 
-**Feature Branch**: `2-use-case`
-**Created**: 2026-10-21
+## UC-BM-002: Edit Band Profile
 
-## User Scenarios & Testing
+### Scenario 10 - Band associates Instruments with its profile
 
-### User Story 1 - Band Publishes Event (Priority: P1)
+- **Participants**: Band Member, WebClient, BandController, BandService, BandRepository, InstrumentRepository
+- **Steps**:
+  1. Band Member submits the Instruments to add (for example, Guitar and Drums).
+  2. WebClient passes the request to BandController, which asks BandService to add the Instruments.
+  3. BandService loads the Band from BandRepository.
+  4. For each requested Instrument, BandService loads it from InstrumentRepository and associates it with the Band if it is not already associated; duplicate associations are ignored.
+  5. BandService returns the updated Instrument list and WebClient displays it.
 
-A Band can create and publish Events with details (name, info, location, date, capacity). Musicians can discover these events.
+## UC-BM-005: Publish Event
 
-**Why this priority**: Core functionality enabling the platform's value proposition - connecting musicians with performance opportunities.
+### Scenario 1 - Band publishes an Event with a complete profile
 
-**Independent Test**: Can be tested by creating a Band, publishing an Event, and verifying it appears in the event list.
+- **Participants**: Band Member, WebClient, EventController, EventService, BandRepository, EventRepository
+- **Steps**:
+  1. Band Member submits the Event form with its name, info, location, date, and capacity.
+  2. WebClient passes the request to EventController, which asks EventService to publish the Event.
+  3. EventService loads the Band from BandRepository.
+  4. EventService verifies Band membership (UC-SYS-004), checks that the Band profile is complete, and validates the Event details (UC-SYS-001).
+  5. If all checks pass, EventService saves the Event with status "published", linked to the Band, via EventRepository.
+  6. The created Event is returned and WebClient displays it to the Band Member.
+  7. If membership, profile, or input validation fails, EventService returns a validation error and no Event is saved.
 
-**Acceptance Scenarios**:
+### Scenario 2 - Publishing is rejected for an incomplete Band profile
 
-1. **Given** a registered Band, **When** they submit valid event details, **Then** the Event is created with status "published"
-2. **Given** a Band with incomplete profile, **When** they try to publish an Event, **Then** the system rejects with validation error
+- **Participants**: Band Member, WebClient, EventController, EventService, BandRepository
+- **Steps**:
+  1. Band Member submits the Event form.
+  2. WebClient passes the request to EventController, which asks EventService to publish the Event.
+  3. EventService loads the Band from BandRepository.
+  4. EventService checks whether all required Band profile fields are filled.
+  5. If required fields are missing, EventService returns an incomplete-profile validation error; WebClient displays the error and no Event is saved.
 
----
+### Scenario 14 - Event with an invalid or past date is rejected
 
-### User Story 2 - Musician Signs Up for Event (Priority: P1)
+- **Participants**: Band Member, WebClient, EventController, EventService, EventRepository
+- **Steps**:
+  1. Band Member submits the Event form with a date.
+  2. WebClient passes the request to EventController, which asks EventService to publish the Event.
+  3. EventService parses the date using ISO 8601.
+  4. If the format is invalid, EventService returns "Invalid date format".
+  5. If the date is not in the future, EventService returns "Event date must be in the future".
+  6. Otherwise, EventService saves the Event via EventRepository and WebClient displays the success result.
 
-A Musician can sign up for any published Event, creating a Signup record with additional info.
+## UC-BM-006: Cancel Event
 
-**Why this priority**: Essential for musician engagement and the platform's matchmaking functionality.
+### Scenario 13 - Band cancels an Event and notifies affected Musicians
 
-**Independent Test**: Can be tested by having a Musician sign up for an Event and verifying the Signup is recorded.
+- **Participants**: Band Member, WebClient, EventController, EventService, EventRepository, SignupRepository, NotificationService, MusicianRepository, NotificationRepository, Email Service
+- **Steps**:
+  1. Band Member selects an Event to cancel.
+  2. WebClient passes the request to EventController, which asks EventService to cancel the Event.
+  3. EventService loads the Event and verifies that the Band Member belongs to the Event's owner Band (UC-SYS-004).
+  4. EventService loads all Signups associated with the Event.
+  5. For each Signup, EventService asks NotificationService to notify the Musician. NotificationService loads the Musician's email, sends an email through Email Service, and records one "email" Notification and one "site" Notification.
+  6. After all affected Musicians have been notified, EventService deletes the Event's Signups and then deletes the Event.
+  7. The cancellation result is returned and WebClient confirms it to the Band Member.
+  8. If the Band Member does not belong to the Event's owner Band, access is denied and nothing is deleted.
 
-**Acceptance Scenarios**:
+## UC-BM-008: Publish Release
 
-1. **Given** a published Event, **When** a Musician submits signup, **Then** a Signup record is created linking Musician to Event
-2. **Given** an Event whose Signups equal Event.capacity, **When** a Musician tries to sign up, **Then** the system rejects with "Event full" message
-3. **Given** a published Event, **When** a Musician's Signup is created, **Then** the Band is notified by email and on the site
+### Scenario 6 - Band creates a valid Release
 
----
+- **Participants**: Band Member, WebClient, ReleaseController, ReleaseService, BandRepository, GenreRepository, ReleaseRepository, NotificationService
+- **Steps**:
+  1. Band Member submits the Release form with its name, link, date, and selected Genre.
+  2. WebClient passes the request to ReleaseController, which asks ReleaseService to create the Release.
+  3. ReleaseService loads the Band and Genre from their repositories.
+  4. ReleaseService validates the Release details (UC-SYS-001).
+  5. ReleaseService saves the Release linked to the Band and Genre via ReleaseRepository.
+  6. If release-publication notifications are configured, ReleaseService asks NotificationService to send them (UC-SYS-003).
+  7. The created Release is returned and WebClient displays it.
 
-### User Story 3 - Band Manages Releases (Priority: P2)
+### Scenario 7 - Invalid Release URL is rejected
 
-A Band can create Releases (albums, EPs, singles) associated with their profile and a Genre.
+- **Participants**: Band Member, WebClient, ReleaseController, ReleaseService, ReleaseRepository, Streaming Platform
+- **Steps**:
+  1. Band Member submits the Release form with a link.
+  2. WebClient passes the request to ReleaseController, which asks ReleaseService to create the Release.
+  3. ReleaseService validates the URL format (UC-SYS-002).
+  4. If the format is invalid, ReleaseService returns "Invalid URL format"; WebClient displays the error and no Release is saved.
+  5. If the format is valid, ReleaseService checks link accessibility through Streaming Platform, saves the Release via ReleaseRepository, and returns the result.
 
-**Why this priority**: Enables bands to showcase their work, helping musicians discover compatible groups.
+## UC-MUS-001: Sign Up for Event
 
-**Independent Test**: Can be tested by creating a Release and verifying it appears on the Band's profile.
+### Scenario 3 - Musician signs up and the Band is notified on both channels
 
-**Acceptance Scenarios**:
+- **Participants**: Musician, WebClient, SignupController, SignupService, MusicianRepository, EventRepository, SignupRepository, NotificationService, BandRepository, NotificationRepository, Email Service
+- **Steps**:
+  1. Musician submits a Signup for a published Event with optional additional information.
+  2. WebClient passes the request to SignupController, which asks SignupService to create the Signup.
+  3. SignupService loads the Musician and published Event, including the owner Band and Event capacity.
+  4. SignupService checks that no Signup already exists for this Musician and Event.
+  5. If the Event has available capacity, SignupService creates the Signup.
+  6. SignupService asks NotificationService to notify the owning Band (UC-SYS-003); NotificationService loads the Band's email from BandRepository.
+  7. In parallel, NotificationService sends an email through Email Service and records an "email" Notification, while also recording a "site" Notification.
+  8. The created Signup is returned and WebClient displays the confirmation.
 
-1. **Given** a Band with profile, **When** they create a Release with valid details, **Then** the Release is published and linked to Band
-2. **Given** invalid release link, **When** Band submits, **Then** system rejects with URL validation error
+### Scenario 4 - Duplicate Signup is rejected
 
----
+- **Participants**: Musician, WebClient, SignupController, SignupService, MusicianRepository, EventRepository, SignupRepository
+- **Steps**:
+  1. Musician submits a Signup for an Event.
+  2. WebClient passes the request to SignupController, which asks SignupService to create the Signup.
+  3. SignupService loads the Musician and published Event.
+  4. SignupService checks whether a Signup already exists for this Musician and Event.
+  5. If it exists, SignupService rejects the request with "Already signed up for this event".
+  6. If no Signup exists, SignupService attempts to create it. If a concurrent request has already created the same Musician-Event pair, the uniqueness constraint rejects the duplicate with the same error; otherwise, the Signup is created and confirmed.
 
-### User Story 4 - Musician Browses Bands by Genre (Priority: P2)
+### Scenario 5 - Signup is rejected when Event capacity is reached
 
-Musicians can filter Bands by Genre to find compatible groups.
+- **Participants**: Musician, WebClient, SignupController, SignupService, EventRepository, SignupRepository
+- **Steps**:
+  1. Musician submits a Signup for an Event.
+  2. WebClient passes the request to SignupController, which asks SignupService to create the Signup.
+  3. SignupService loads the published Event with its capacity.
+  4. SignupService checks that no Signup already exists for this Musician and Event.
+  5. SignupService asks SignupRepository to create the Signup only if the current Signup count is below Event capacity.
+  6. If the count equals Event capacity, SignupRepository rejects the request and SignupService returns "Event full"; WebClient displays the error.
+  7. If capacity is available, the Signup is created and the Band is notified as in Scenario 3.
 
-**Why this priority**: Critical discovery mechanism for musicians to find bands matching their style.
+### Scenario 12 - Concurrent signups cannot exceed Event capacity
 
-**Independent Test**: Can be tested by searching for Bands with a specific Genre and verifying correct results.
+- **Participants**: Musician A, Musician B, WebClient, SignupController, SignupService, EventRepository, SignupRepository, NotificationService
+- **Steps**:
+  1. Event 1 has capacity 5 and already has 4 Signups. Musician A and Musician B submit Signups for Event 1 at the same time.
+  2. For each request, SignupService loads the published Event with capacity 5.
+  3. For each request, SignupService asks SignupRepository to create the Signup only if capacity remains available.
+  4. Exactly one request creates a Signup and triggers the Band notification through email and site channels; that Musician sees a confirmation.
+  5. The other request is rejected with "Event full", and that Musician sees the error.
 
-**Acceptance Scenarios**:
+## UC-MUS-003: Edit Musician Profile
 
-1. **Given** Bands with various Genres, **When** Musician filters by "Rock", **Then** only Bands with Rock Genre are returned
-2. **Given** no Bands match filter, **When** Musician searches, **Then** system returns empty list with "No results" message
+### Scenario 11 - Musician adds an Instrument to their profile
 
----
+- **Participants**: Musician, WebClient, MusicianController, MusicianService, MusicianRepository, InstrumentRepository
+- **Steps**:
+  1. Musician selects an Instrument to add to their profile.
+  2. WebClient passes the request to MusicianController, which asks MusicianService to add the Instrument.
+  3. MusicianService loads the Musician and Instrument from their repositories.
+  4. If the association does not exist, MusicianRepository creates it and WebClient confirms that the Instrument was added.
+  5. If the association already exists, the system reports that the Instrument is already present without treating it as an error.
 
-### User Story 5 - Band Manages Instruments (Priority: P3)
+## UC-MUS-006: Filter Bands by Genre
 
-A Band can specify which Instruments they utilize, helping musicians find compatible groups.
+### Scenario 8 - Musician filters Bands by Genre
 
-**Why this priority**: Enhances matching accuracy but not essential for MVP.
+- **Participants**: Musician, WebClient, BandController, BandSearchService, GenreRepository, BandRepository
+- **Steps**:
+  1. Musician selects the Genre "Rock".
+  2. WebClient passes the request to BandController, which asks BandSearchService to find Bands by Genre.
+  3. BandSearchService looks up the Genre by name in GenreRepository.
+  4. If the Genre exists, BandSearchService loads the Bands associated with it from BandRepository.
+  5. The matching Bands are returned and WebClient displays them.
+  6. If the Genre does not exist or no Bands match it, an empty list is returned.
 
-**Independent Test**: Can be tested by adding Instruments to a Band and verifying they appear on the profile.
+### Scenario 9 - Genre filter returns no matching Bands
 
-**Acceptance Scenarios**:
+- **Participants**: Musician, WebClient, BandController, BandSearchService, GenreRepository, BandRepository
+- **Steps**:
+  1. Musician selects the Genre "Classical".
+  2. WebClient passes the request to BandController, which asks BandSearchService to find Bands by Genre.
+  3. BandSearchService looks up the Genre by name in GenreRepository.
+  4. If the Genre does not exist, BandSearchService returns an empty result. Otherwise, it queries BandRepository and receives no matching Bands.
+  5. WebClient displays "No bands found for this genre".
 
-1. **Given** a Band, **When** they add Instruments, **Then** the Instruments are associated with the Band
-2. **Given** duplicate Instrument, **When** Band adds, **Then** system ignores duplicate (idempotent)
+## UC-ADM-001: Delete Genre
 
----
+### Scenario 15 - Genre deletion is blocked while Releases reference it
 
-### User Story 6 - Musician Manages Profile Instruments (Priority: P3)
-
-A Musician can specify which Instruments they play.
-
-**Why this priority**: Enables better matching but can be added post-MVP.
-
-**Independent Test**: Can be tested by adding Instruments to a Musician profile.
-
-**Acceptance Scenarios**:
-
-1. **Given** a Musician, **When** they add Instruments, **Then** the Instruments are associated with their profile
-
----
-
-## Edge Cases
-
-- What happens when a Musician tries to sign up for the same Event twice? → System prevents duplicate Signups per Musician-Event pair
-- How does system handle concurrent Event signups exceeding capacity? → Last valid signup before capacity is accepted, subsequent ones rejected
-- What if a Band tries to delete an Event with active Signups? → System sends a notification to Musicians who have placed a Signup that an event has been cancelled before deletion of both the Signups and the Event.
-- How does system handle invalid date formats for Events? → Rejects with specific validation error
-- What happens when a Genre is deleted but Releases reference it? → System prevents Genre deletion (referential integrity)
-- How does system handle Musician email changes? → Validates uniqueness and updates all related records
-
-## Requirements
-
-### Functional Requirements
-
-- **FR-001**: System must allow Bands to create, read, update, delete Events
-- **FR-002**: System must allow Musicians to create Signups for published Events
-- **FR-003**: System must prevent duplicate Signups (one Musician per Event)
-- **FR-004**: System must allow Bands to create Releases linked to Genres
-- **FR-005**: System must allow filtering Bands by Genre and Instruments
-- **FR-006**: System must validate all entity attributes according to data model
-- **FR-007**: System must maintain referential integrity across all relationships
-- **FR-008**: System must notify the Band by email and on the site when a Signup is created or deleted, recording one Notification per channel
-- **FR-009**: System must reject a Signup when the number of Signups for the Event equals Event.capacity
-- **FR-010**: System must notify the Musicians if their Signup or related Event was deleted by the Band
-
-### Key Entities
-
-- **Musician**: User who can join Bands and sign up for Events
-- **Band**: Group that publishes Events and Releases
-- **Event**: Performance opportunity published by a Band, with a signup limit (`capacity`)
-- **Signup**: Musician's registration for an Event
-- **Notification**: Notice about a Signup or Event delivered to the Band or Musician through one channel, `email` or `site`
-- **Release**: Music publication by a Band (album, EP, single)
-- **Genre**: Music category for Bands, Musicians, and Releases
-- **Instrument**: Music instrument played by Musicians or utilized by Bands
-
-## Success Criteria
-
-### Measurable Outcomes
-
-- **SC-001**: Bands can publish an Event in under 2 minutes
-- **SC-002**: Musicians can sign up for an Event in under 1 minute
-- **SC-003**: 95% of search queries return relevant results within 2 seconds
-
-## Assumptions
-
-- Musicians and Bands register before using platform features
-- All dates use ISO 8601 format (YYYY-MM-DD)
-- Target load: 100,000 registered users, 5,000 active, 150 Events created a day, 1 Signup request created every 15 sec
-- Email addresses are unique per Musician and per Band
-- Validation occurs at API layer before database persistence
+- **Participants**: Administrator, AdminClient, GenreController, GenreService, GenreRepository, ReleaseRepository
+- **Steps**:
+  1. Administrator requests deletion of a Genre.
+  2. AdminClient passes the request to GenreController, which asks GenreService to delete the Genre.
+  3. GenreService loads the Genre and asks ReleaseRepository whether any Release references it.
+  4. If at least one Release references the Genre, deletion is rejected with "Genre referenced by existing releases", and AdminClient displays the error.
+  5. If no Release references the Genre, GenreRepository deletes it and AdminClient displays the success result.
