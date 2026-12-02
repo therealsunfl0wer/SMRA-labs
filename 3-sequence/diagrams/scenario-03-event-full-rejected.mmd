@@ -1,0 +1,47 @@
+sequenceDiagram
+    autonumber
+    actor M as Musician
+    participant UI as WebClient
+    participant API as SignupController
+    participant SS as SignupService
+    participant ER as EventRepository
+    participant SR as SignupRepository
+
+    Note over M,SR: UC-MUS-001 Scenario 03 — Event capacity reached
+
+    M->>UI: submitSignup(eventId)
+    activate UI
+    UI->>API: createSignupRequest(eventId)
+    activate API
+    API->>SS: createSignup(musicianId, eventId)
+    activate SS
+    SS->>ER: findPublishedById(eventId)
+    activate ER
+    ER-->>SS: Event(capacity=5)
+    deactivate ER
+    SS->>SR: existsByMusicianAndEvent(musicianId, eventId)
+    activate SR
+    SR-->>SS: false
+    deactivate SR
+    SS->>SR: createIfCapacityAvailable(eventId, musicianId, capacity=5)
+    activate SR
+    break current Signup count has reached Event.capacity
+        SR-->>SS: CapacityReached
+        deactivate SR
+        SS-->>API: SignupRejected(EVENT_FULL)
+        API-->>UI: 409 Conflict
+        UI-->>M: showError("Event full")
+        deactivate SS
+        deactivate API
+        deactivate UI
+    end
+    opt capacity remains available
+        SR-->>SS: SignupCreated(signupId)
+        deactivate SR
+        SS-->>API: SignupCreated(signupId)
+        API-->>UI: 201 Created
+        UI-->>M: showSignupConfirmation()
+        deactivate SS
+        deactivate API
+        deactivate UI
+    end

@@ -1,0 +1,60 @@
+sequenceDiagram
+    autonumber
+    actor M as Musician
+    participant UI as WebClient
+    participant API as SignupController
+    participant SS as SignupService
+    participant MR as MusicianRepository
+    participant ER as EventRepository
+    participant SR as SignupRepository
+
+    Note over M,SR: UC-MUS-001 Scenario 02 — duplicate Signup rejected
+
+    M->>UI: submitSignup(eventId)
+    activate UI
+    UI->>API: createSignupRequest(eventId)
+    activate API
+    API->>SS: createSignup(musicianId, eventId)
+    activate SS
+    SS->>MR: findById(musicianId)
+    activate MR
+    MR-->>SS: Musician
+    deactivate MR
+    SS->>ER: findPublishedById(eventId)
+    activate ER
+    ER-->>SS: Event
+    deactivate ER
+    SS->>SR: existsByMusicianAndEvent(musicianId, eventId)
+    activate SR
+    SR-->>SS: true
+    deactivate SR
+    break a matching Signup already exists
+        SS-->>API: SignupRejected(ALREADY_SIGNED_UP)
+        API-->>UI: 409 Conflict
+        UI-->>M: showError("Already signed up for this event")
+        deactivate SS
+        deactivate API
+        deactivate UI
+    end
+    opt initial check found no matching Signup
+        SS->>SR: createIfUniqueAndCapacityAvailable(musicianId, eventId)
+        activate SR
+        break concurrent insert violates the unique Musician-Event pair
+            SR-->>SS: DuplicateSignup
+            deactivate SR
+            SS-->>API: SignupRejected(ALREADY_SIGNED_UP)
+            API-->>UI: 409 Conflict
+            UI-->>M: showError("Already signed up for this event")
+            deactivate SS
+            deactivate API
+            deactivate UI
+        end
+        SR-->>SS: SignupCreated(signupId)
+        deactivate SR
+        SS-->>API: SignupCreated(signupId)
+        API-->>UI: 201 Created
+        UI-->>M: showSignupConfirmation()
+        deactivate SS
+        deactivate API
+        deactivate UI
+    end

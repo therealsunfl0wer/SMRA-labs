@@ -1,0 +1,116 @@
+sequenceDiagram
+    autonumber
+    actor MA as Musician A
+    actor MB as Musician B
+    participant UIA as WebClient A
+    participant UIB as WebClient B
+    participant APIA as SignupController A
+    participant APIB as SignupController B
+    participant SSA as SignupService A
+    participant SSB as SignupService B
+    participant ER as EventRepository
+    participant SR as SignupRepository
+    participant NS as NotificationService
+    participant BR as BandRepository
+    participant NR as NotificationRepository
+    participant Email as Email Service
+
+    Note over MA,Email: UC-MUS-001 Scenario 04 — concurrent requests with one place remaining
+    Note over SR: createIfCapacityAvailable() arbitrates both requests atomically; no database vendor or isolation level is assumed.
+
+    activate ER
+    activate SR
+    par Musician A request
+        MA->>UIA: submitSignup(eventId=1)
+        activate UIA
+        UIA->>APIA: createSignupRequest(eventId=1)
+        activate APIA
+        APIA->>SSA: createSignup(musicianId=A, eventId=1)
+        activate SSA
+        SSA->>ER: findPublishedById(1)
+        ER-->>SSA: Event(bandId=3, capacity=5)
+        SSA->>SR: createIfCapacityAvailable(1, musicianId=A, capacity=5)
+    and Musician B request
+        MB->>UIB: submitSignup(eventId=1)
+        activate UIB
+        UIB->>APIB: createSignupRequest(eventId=1)
+        activate APIB
+        APIB->>SSB: createSignup(musicianId=B, eventId=1)
+        activate SSB
+        SSB->>ER: findPublishedById(1)
+        ER-->>SSB: Event(bandId=3, capacity=5)
+        SSB->>SR: createIfCapacityAvailable(1, musicianId=B, capacity=5)
+    end
+    deactivate ER
+    alt Musician A atomically reserves the final place
+        SR-->>SSA: SignupCreated(signupId=21)
+        SR-->>SSB: CapacityReached
+        SSA->>NS: notifyBandOfSignup(21, bandId=3, eventId=1)
+        activate NS
+        NS->>BR: findById(3)
+        activate BR
+        BR-->>NS: Band(email)
+        deactivate BR
+        par email channel
+            NS->>Email: sendEmail(Band.email, signupNotice)
+            activate Email
+            Email-->>NS: deliveryAccepted(messageId)
+            deactivate Email
+            NS->>NR: save(Notification(21, 3, 1, email, sent))
+            activate NR
+            NR-->>NS: Notification(id)
+            deactivate NR
+        and site channel
+            NS->>NR: save(Notification(21, 3, 1, site, recorded))
+            activate NR
+            NR-->>NS: Notification(id)
+            deactivate NR
+        end
+        NS-->>SSA: notificationsRecorded()
+        deactivate NS
+        SSA-->>APIA: SignupCreated(21)
+        APIA-->>UIA: 201 Created
+        UIA-->>MA: showSignupConfirmation()
+        SSB-->>APIB: SignupRejected(EVENT_FULL)
+        APIB-->>UIB: 409 Conflict
+        UIB-->>MB: showError("Event full")
+    else Musician B atomically reserves the final place
+        SR-->>SSB: SignupCreated(signupId=22)
+        SR-->>SSA: CapacityReached
+        SSB->>NS: notifyBandOfSignup(22, bandId=3, eventId=1)
+        activate NS
+        NS->>BR: findById(3)
+        activate BR
+        BR-->>NS: Band(email)
+        deactivate BR
+        par email channel
+            NS->>Email: sendEmail(Band.email, signupNotice)
+            activate Email
+            Email-->>NS: deliveryAccepted(messageId)
+            deactivate Email
+            NS->>NR: save(Notification(22, 3, 1, email, sent))
+            activate NR
+            NR-->>NS: Notification(id)
+            deactivate NR
+        and site channel
+            NS->>NR: save(Notification(22, 3, 1, site, recorded))
+            activate NR
+            NR-->>NS: Notification(id)
+            deactivate NR
+        end
+        NS-->>SSB: notificationsRecorded()
+        deactivate NS
+        SSB-->>APIB: SignupCreated(22)
+        APIB-->>UIB: 201 Created
+        UIB-->>MB: showSignupConfirmation()
+        SSA-->>APIA: SignupRejected(EVENT_FULL)
+        APIA-->>UIA: 409 Conflict
+        UIA-->>MA: showError("Event full")
+    end
+    deactivate SR
+    deactivate SSA
+    deactivate SSB
+    deactivate APIA
+    deactivate APIB
+    deactivate UIA
+    deactivate UIB

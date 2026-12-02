@@ -1,0 +1,73 @@
+erDiagram
+    Musician {
+        int id PK
+        string name
+        string bio
+        string email
+    }
+    Band {
+        int id PK
+        string name
+        string email
+        string info
+    }
+    Event {
+        int id PK
+        int band_id FK
+        string name
+        string info
+        string location
+        date date
+        int capacity
+        string status
+    }
+    Signup {
+        int id PK
+        int event_id FK
+        int musician_id FK
+        string info
+    }
+    Notification {
+        int id PK
+        int signup_id FK "nullable; ON DELETE SET NULL"
+        int band_id FK
+        int event_id FK
+        string channel
+        string status
+    }
+    Instrument {
+        int id PK
+        string name
+    }
+    Release {
+        int id PK
+        int band_id FK
+        int genre_id FK
+        string name
+        string link
+        date date
+    }
+    Genre {
+        int id PK
+        string name
+    }
+
+    Musician }|..o{ Band : belongs
+    Musician }o..|{ Instrument : plays
+    Musician ||--o{ Signup : creates
+    Musician }|..|{ Genre : performs
+    Band ||--o{ Event : hosts
+    Band }o..|{ Instrument : utilizes
+    Band ||--o{ Release : owns
+    Band }|..|{ Genre : represents
+    Event ||--o{ Signup : contains
+    Signup o|--o{ Notification : references
+    Band ||--o{ Notification : receives
+    Event ||--o{ Notification : contextualizes
+    Release }|..|| Genre : belongs
+
+%% Constraint: UNIQUE(Signup.event_id, Signup.musician_id).
+%% Notification.signup_id is nullable and its FK uses ON DELETE SET NULL.
+%% Notification.channel is email or site.
+%% Email Notification.status is sent or failed; site Notification.status is recorded.
+%% band_id and event_id retain Notification context after Signup deletion.
