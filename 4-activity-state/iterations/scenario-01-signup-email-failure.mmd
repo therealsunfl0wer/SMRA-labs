@@ -1,0 +1,82 @@
+sequenceDiagram
+    autonumber
+    actor M as Musician
+    participant UI as WebClient
+    participant API as SignupController
+    participant SS as SignupService
+    participant MR as MusicianRepository
+    participant ER as EventRepository
+    participant SR as SignupRepository
+    participant NS as NotificationService
+    participant BR as BandRepository
+    participant NR as NotificationRepository
+    participant Email as Email Service
+
+    Note over M,Email: UC-MUS-001 Lab 4 iteration — email failure or timeout keeps Signup
+
+    M->>UI: submitSignup(eventId, info)
+    activate UI
+    UI->>API: createSignupRequest(eventId, info)
+    activate API
+    API->>SS: createSignup(musicianId, eventId, info)
+    activate SS
+    SS->>MR: findById(musicianId)
+    activate MR
+    MR-->>SS: Musician
+    deactivate MR
+    SS->>ER: findPublishedById(eventId)
+    activate ER
+    ER-->>SS: Event(bandId, capacity)
+    deactivate ER
+    SS->>SR: existsByMusicianAndEvent(musicianId, eventId)
+    activate SR
+    SR-->>SS: false
+    deactivate SR
+    SS->>SR: createIfUniqueAndCapacityAvailable(eventId, musicianId, capacity)
+    activate SR
+    SR-->>SS: SignupCreated(signupId)
+    deactivate SR
+    SS->>NS: notifyBandOfSignup(signupId, bandId, eventId)
+    activate NS
+    NS->>BR: findById(bandId)
+    activate BR
+    BR-->>NS: Band(email)
+    deactivate BR
+    par email outcome
+        NS->>Email: sendEmail(Band.email, signupNotice)
+        activate Email
+        alt Email Service accepts delivery before EMAIL_RESPONSE_TIMEOUT
+            Email-->>NS: deliveryAccepted(messageId)
+            NS->>NR: save(Notification(signupId, bandId, eventId, email, sent))
+            activate NR
+            NR-->>NS: Notification(id)
+            deactivate NR
+        else Email Service reports failure
+            Email-->>NS: deliveryFailed(reason)
+            NS->>NR: save(Notification(signupId, bandId, eventId, email, failed))
+            activate NR
+            NR-->>NS: Notification(id)
+            deactivate NR
+        else No response before EMAIL_RESPONSE_TIMEOUT
+            Note over NS,Email: No response message is received, so treat as failure.
+            NS->>NR: save(Notification(signupId, bandId, eventId, email, failed))
+            activate NR
+            NR-->>NS: Notification(id)
+            deactivate NR
+        end
+        deactivate Email
+        Note over NS,Email: ASSUMPTION - no automatic retry, exactly one email Notification is recorded.
+    and independent site outcome
+        NS->>NR: save(Notification(signupId, bandId, eventId, site, recorded))
+        activate NR
+        NR-->>NS: Notification(id)
+        deactivate NR
+    end
+    NS-->>SS: notificationsRecorded(emailStatus, siteStatus)
+    deactivate NS
+    SS-->>API: SignupCreated(signupId)
+    API-->>UI: 201 Created
+    UI-->>M: showSignupConfirmation()
+    deactivate SS
+    deactivate API
+    deactivate UI

@@ -29,11 +29,13 @@ Use exactly these six swimlanes, matching the sequence diagram participants:
    - **CapacityReached** - reject the request; do not create Notifications.
    - **UniqueConstraintViolation** - reject as a duplicate; this represents a competing request winning the uniqueness race.
 4. After successful creation, notification processing runs in a fork/join with two independent branches:
-   - **Email:** NotificationService calls `sendEmail(...)` once and only once. A successful result produces one email Notification with status "sent". An explicit failure or no response within 5 seconds produces one email Notification with status "failed", case and point, no retry.
+   - **Email:** NotificationService calls `sendEmail(...)`. A successful result produces one email Notification with status "sent". An explicit failure or no response before the `EMAIL_RESPONSE_TIMEOUT` parameter produces one email Notification with status "failed". No numeric timeout value is specified.
    - **Site:** NotificationService independently records one site Notification.
 5. An email failure does not roll back the Signup or change its successful outcome. SignupController returns success, and WebClient displays confirmation to the Musician.
 
 For concurrent requests, the atomic creation operation and uniqueness constraint prevent capacity from being exceeded and prevent duplicate Signups. The diagram does not model request scheduling or competing actors.
+
+The focused email-failure/retry-policy iteration and its ADR are in [iterations/](iterations/README.md) and [adr/](adr/001-signup-email-failure-policy.md). The no-automatic-retry behavior is retained from this draft as an **ASSUMPTION** pending owner confirmation.
 
 ## Modeling form and messages
 
@@ -49,10 +51,10 @@ Inter-lane messages must correspond to the existing sequence interactions: `subm
 - Capacity-aware creation is represented as one atomic action.
 - Email and site Notifications are recorded independently after successful creation.
 - Exactly one email Notification is recorded per Signup, with its final "sent" or "failed" status.
-- Email delivery is attempted once; failure or a 5-second timeout does not roll back Signup.
+- Email delivery is attempted once under the no-retry **ASSUMPTION**; failure or no response before `EMAIL_RESPONSE_TIMEOUT` does not roll back Signup.
 - The Musician receives Signup confirmation regardless of the email outcome.
 
 ## Assumptions made
 
-- The 5-second deadline applies to the single `sendEmail(...)` call. If no result is received within that time, Email Service reports "failed" to NotificationService.
+- `EMAIL_RESPONSE_TIMEOUT` is the response deadline parameter for the `sendEmail(...)` call; its value is not specified. No response by that deadline is treated as failure by NotificationService.
 - Failures while persisting Notification records are outside the scope of this process model.
