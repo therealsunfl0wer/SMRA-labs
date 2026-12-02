@@ -1,0 +1,43 @@
+@startuml
+title Rent-a-Gig - Logical Component Diagram
+left to right direction
+skinparam componentStyle uml2
+skinparam packageStyle rectangle
+
+rectangle "Rent-a-Gig System\n(logical system boundary; not a deployment boundary)" {
+  component "WebClient\n(UI)\n\nrequires: IClientAPI" as WebClient
+  component "API\n(Controllers)\n\nprovides: IClientAPI\nrequires: IApplicationUseCases" as API
+  component "Application Services\n(Profile, Band, Event, Release,\nDiscovery, Signup, Notification)\n\nprovides: IApplicationUseCases\nrequires: IRepositoryAccess,\nIEmailDelivery, IReleaseLinkCheck" as Services
+  component "Data Access\n(Repositories for Musician, Band, Event,\nSignup, Release, Genre, Instrument,\nNotification)\n\nprovides: IRepositoryAccess\nrequires: IDomainPersistence" as DataAccess
+  component "Database\n(authoritative domain records)\n\nprovides: IDomainPersistence" as Database
+
+  package "External Integration Adapters" {
+    component "Email Integration Adapter\n\nprovides: IEmailDelivery\nrequires: IEmailProvider" as EmailAdapter
+    component "Streaming Platform Adapter\n\nprovides: IReleaseLinkCheck\nrequires: IStreamingPlatform" as StreamingAdapter
+  }
+
+  WebClient -right-> API : IClientAPI
+  API -right-> Services : IApplicationUseCases
+  Services -right-> DataAccess : IRepositoryAccess
+  DataAccess -right-> Database : IDomainPersistence
+  Services -down-> EmailAdapter : IEmailDelivery
+  Services -down-> StreamingAdapter : IReleaseLinkCheck
+}
+
+cloud "Email Service\n(external)\n\nprovides: IEmailProvider" as EmailService
+cloud "Streaming Platform\n(external)\n\nprovides: IStreamingPlatform" as StreamingPlatform
+
+EmailAdapter -right-> EmailService : IEmailProvider
+StreamingAdapter -right-> StreamingPlatform : IStreamingPlatform
+
+note bottom of Services
+ASSUMPTION: The listed application responsibilities are grouped
+into one logical component. Named interfaces are technology-neutral
+contracts, not specified protocols or endpoint designs.
+end note
+
+legend bottom
+  A --> B : A requires the named interface; B provides it.
+endlegend
+
+@enduml
