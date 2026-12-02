@@ -1,21 +1,24 @@
-# Requirements updates for Task 3
+# Requirements Updates for the Signup Flows
 
-This document lists only the Task 2 EARS requirements whose wording is superseded or clarified by the current Task 3 specification. All other requirements remain unchanged in the original Task 2 directory.
+This file records only the requirements needed for the selected UC-MUS-001 and its separately scoped related use case UC-MUS-010. The original Task 2 requirements remain unchanged.
 
-| Requirement | Updated wording |
+## Source requirements and Task 3-aligned wording
+
+| Source requirement | Task 3-aligned wording |
 | --- | --- |
-| EARS-EV-001 | When an authorized Band Member submits valid Event details and the Band profile is complete, the system shall create an Event with status "published" and persist the submitted capacity. |
-| EARS-EV-003 | When an authorized Band Member cancels an Event, the system shall notify every Musician with a related Signup by email and on the site, delete the related Signups, and then delete the Event. |
-| EARS-EV-008 | When a Signup is created or deleted, the system shall notify the Band that owns the Event by email and on the site, recording one Notification per channel. |
-| EARS-IF-002 | If the number of Signups for an Event equals Event.capacity, the system shall reject a new Signup with the error "Event full". Concurrent Signup requests shall not cause the number of Signups to exceed Event.capacity. |
-| EARS-IF-005 | If a Band Member submits an Event date that is not a valid ISO 8601 date or is not in the future, the system shall reject Event publication with a specific date validation error. |
-| EARS-ST-001 | When an authorized Band Member cancels an Event with Signups, the system shall notify affected Musicians, delete the related Signups, and delete the Event. The system shall not reject cancellation solely because Signups exist. |
+| FR-002 | The system shall allow a Musician to create a Signup for a published Event. |
+| FR-003 | The system shall prevent more than one Signup for the same Musician-Event pair. |
+| FR-008 | When a Signup is created or deleted, the system shall notify the Band that owns the Event by email and on the site, recording one Notification per channel. |
+| FR-009 | If the number of Signups for an Event equals Event.capacity, the system shall reject a new Signup with Event full. |
+| EARS-NF-002 | Concurrent Signup operations shall not corrupt data or allow the number of Signups to exceed Event.capacity. |
 
-## Clarifications
+## Explicit cancellation failure behavior
 
-- The Task 3 specification supersedes the earlier Task 2 rule that prevented Event deletion while Signups existed.
-- Event cancellation is a business workflow, not a direct database cascade: notify affected Musicians first, delete related Signups second, and delete the Event last.
-- Signup.status is not introduced. The cancellation rule applies to all Signups associated with the Event.
-- Event.capacity is stored on Event; the current Signup count is derived from Signup records.
-- The specification does not define the data type or lower bound of Event.capacity. This iteration does not add a positivity rule that is absent from the source specification.
-- The specification requires one Notification per channel (`email` and `site`) but does not define Notification delivery-status values.
+For the related UC-MUS-010 flow, this iteration applies the owner's explicit rule to FR-008 delivery:
+
+- The site Notification is persisted before the email-delivery attempt.
+- When Email Service accepts the email, the email Notification is recorded with status sent; the Signup may then be deleted.
+- When Email Service reports failure, the email Notification is recorded with status failed; the Signup is not deleted and the cancellation request fails.
+- No automatic retry is scheduled.
+
+The failure rule is a specified cancellation outcome, not a new general retry policy. The primary UC-MUS-001 scope remains Signup creation; UC-MUS-010 scenarios are kept in a separate feature and separate diagrams.

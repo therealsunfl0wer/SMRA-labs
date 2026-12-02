@@ -110,3 +110,34 @@ All AI-authored commits must use the `ai: ` subject prefix and include a `Co-Aut
 ### Commit-history metadata correction
 
 After the user clarified that the Task 3 branch's earlier `ai: ` commits without a co-author trailer were also authored by GPT-6 in this work session, the branch history was rewritten to add `Co-authored-by: GPT-6 <gpt-6@openai.com>` to those 20 commits. Descendant commits were recreated with the same commit messages and tree snapshots so the branch history remained linear and the final tree stayed identical. The force update used the previously observed branch head as an expected-SHA lease. Older commits already carrying the Claude Sonnet 5.5 trailer, and pre-existing Task 1/Task 2 history outside this Task 3 iteration range, were left unchanged.
+
+
+## Follow-up session (2026-12-02) — UC-MUS-001 scope revision
+
+### User instruction
+
+```text
+Працюй в наявній гілці/PR, також спочатку переглянь spec.md
+```
+
+### Review and source selection
+
+- Re-read the current `3-sequence/spec.md` on branch `3-sequence` before editing. The file contained 15 scenarios across unrelated use cases; UC-MUS-001 appeared as Scenarios 3, 4, 5, and 12.
+- Confirmed the existing open PR #3 targets `main` from branch `3-sequence`; all changes were directed to that branch.
+- Reviewed root `CLAUDE.md`, the prior audit, sequence diagrams, Task 1 ER source, Task 2 requirements/use-case catalog, Task 3 iterations, and the prior Task 3 specification revision containing FR-008.
+- The source FR-008 requires notifying the owning Band by email and on the site when a Signup is created or deleted, recording one Notification per channel. UC-MUS-010 (Cancel Signup) is therefore related but remains a separate use case.
+
+### Decisions and work performed
+
+- Replaced the broad Task 3 specification with UC-MUS-001 only and four detailed scenarios: successful Signup, duplicate rejection, capacity rejection, and concurrent capacity boundary.
+- Removed unrelated whole-system sequence diagrams and their stale PNG renders from the active Task 3 diagram set. Added exactly one canonical `.mmd` per active scenario.
+- Added a separate UC-MUS-010 iteration, separate Gherkin feature, and two sequence diagrams: successful Signup cancellation and email-delivery failure.
+- Applied the specified email-failure behavior to cancellation: retain the site Notification, persist an email Notification with status `failed`, keep the Signup active, fail the cancellation request, and do not schedule an automatic retry.
+- Updated the Task 3 ER iteration and its prose specification: Notification.signup_id is nullable with `ON DELETE SET NULL`; required band_id and event_id retain the recipient Band and Event context after Signup deletion.
+- Updated the focused requirements and use-case iterations, the iterations README, and the audit. Original Task 1 and Task 2 source files were left unchanged. No new ADR was added because the changes align artifacts with the specified behavior and the owner's explicit rule.
+
+### Validation and limitations
+
+- Cross-checked the selected specification, the four primary Gherkin scenarios, the separately tagged related-use-case scenarios, the six sequence diagrams, and the Task 3 ER iteration.
+- Reviewed the use of `break` for terminating duplicate/capacity/error paths, `alt` for mutually exclusive outcomes, `opt` for optional information, `loop` for notification-channel iteration, and `par` for concurrent requests or channel work. Activation bars and fragment delimiters were manually inspected.
+- Mermaid CLI was unavailable in the execution environment. No renderer-based syntax validation is claimed; the sources received a structural/manual review only.

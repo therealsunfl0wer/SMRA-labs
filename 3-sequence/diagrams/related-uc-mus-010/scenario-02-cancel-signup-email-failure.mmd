@@ -1,0 +1,79 @@
+sequenceDiagram
+    autonumber
+    actor M as Musician
+    participant UI as WebClient
+    participant API as SignupController
+    participant SS as SignupService
+    participant SR as SignupRepository
+    participant ER as EventRepository
+    participant NS as NotificationService
+    participant BR as BandRepository
+    participant NR as NotificationRepository
+    participant Email as Email Service
+
+    Note over M,Email: Related UC-MUS-010 Scenario R-02 — email failure keeps Signup active
+
+    M->>UI: cancelSignup(signupId)
+    activate UI
+    UI->>API: cancelSignupRequest(signupId)
+    activate API
+    API->>SS: cancelSignup(signupId, musicianId)
+    activate SS
+    SS->>SR: findById(signupId)
+    activate SR
+    SR-->>SS: Signup(musicianId, eventId)
+    deactivate SR
+    SS->>SS: verifySignupOwnership(musicianId)
+    SS->>ER: findById(eventId)
+    activate ER
+    ER-->>SS: Event(bandId)
+    deactivate ER
+    SS->>NS: notifyBandOfSignupDeletion(signupId, bandId, eventId)
+    activate NS
+    NS->>BR: findById(bandId)
+    activate BR
+    BR-->>NS: Band(email)
+    deactivate BR
+    loop required channels in order: site, then email
+        alt current channel is site
+            NS->>NR: save(Notification(signupId, bandId, eventId, site, recorded))
+            activate NR
+            NR-->>NS: Notification(id)
+            deactivate NR
+        else current channel is email
+            NS->>Email: sendEmail(Band.email, signupCancelled)
+            activate Email
+            break Email Service reports delivery failure
+                Email-->>NS: deliveryFailed(reason)
+                NS->>NR: save(Notification(signupId, bandId, eventId, email, failed))
+                activate NR
+                NR-->>NS: Notification(id)
+                deactivate NR
+                NS-->>SS: notificationFailed()
+                deactivate NS
+                SS-->>API: SignupCancellationFailed(EMAIL_DELIVERY_FAILED)
+                API-->>UI: 502 Bad Gateway
+                UI-->>M: showCancellationFailure(signupRemainsActive=true)
+                deactivate SS
+                deactivate API
+                deactivate UI
+            end
+            Email-->>NS: deliveryAccepted(messageId)
+            NS->>NR: save(Notification(signupId, bandId, eventId, email, sent))
+            activate NR
+            NR-->>NS: Notification(id)
+            deactivate NR
+        end
+    end
+    NS-->>SS: notificationsRecorded()
+    deactivate NS
+    SS->>SR: deleteById(signupId)
+    activate SR
+    SR-->>SS: deleted
+    deactivate SR
+    SS-->>API: SignupCancelled()
+    API-->>UI: 204 No Content
+    UI-->>M: showCancellationConfirmation()
+    deactivate SS
+    deactivate API
+    deactivate UI

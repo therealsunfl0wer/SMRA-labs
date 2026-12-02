@@ -2,64 +2,69 @@
 
 ## Scope and source priority
 
-The current source of truth is [spec.md](spec.md). The diagrams cover the 15 scenarios in [iterations/scenarios.feature](iterations/scenarios.feature). Earlier Task 1 and Task 2 materials remain unchanged in their original directories; their Task 3-aligned replacements are in [iterations/](iterations/).
+The current Task 3 specification [spec.md](spec.md) focuses on UC-MUS-001: Sign Up for Event. It defines four primary scenarios and no other primary use cases.
 
-The current specification takes priority over earlier Task 2 rules where they conflict. In particular, Event cancellation now notifies affected Musicians, removes related Signups, and then removes the Event. The earlier rejection rule for deleting Events with Signups is superseded.
+UC-MUS-010: Cancel Signup is a related but separate use case. Because FR-008 covers both Signup creation and deletion, its two supporting cancellation scenarios are isolated in [iterations/related-uc-mus-010.md](iterations/related-uc-mus-010.md), [iterations/related-uc-mus-010.feature](iterations/related-uc-mus-010.feature), and [diagrams/related-uc-mus-010](diagrams/related-uc-mus-010/). Cancellation is not modelled as an alternative path inside UC-MUS-001.
 
-## Scenario-to-diagram coverage
+The original Task 1 and Task 2 files remain unchanged. Task 3-aligned replacements are recorded under [iterations/](iterations/).
 
-| # | Gherkin scenario | Canonical sequence diagram |
-| ---: | --- | --- |
-| 1 | Band publishes a new Event | [scenario-01-publish-event.mmd](diagrams/scenario-01-publish-event.mmd) |
-| 2 | Band tries to publish Event with incomplete profile | [scenario-02-incomplete-band-profile.mmd](diagrams/scenario-02-incomplete-band-profile.mmd) |
-| 3 | Musician signs up for an Event | [scenario-03-signup-success.mmd](diagrams/scenario-03-signup-success.mmd) |
-| 4 | Musician tries to sign up twice for same Event | [scenario-04-signup-duplicate.mmd](diagrams/scenario-04-signup-duplicate.mmd) |
-| 5 | Musician signup is rejected when Event is full | [scenario-05-event-full.mmd](diagrams/scenario-05-event-full.mmd) |
-| 6 | Band creates a Release | [scenario-06-create-release.mmd](diagrams/scenario-06-create-release.mmd) |
-| 7 | Band tries to create Release with invalid URL | [scenario-07-invalid-release-url.mmd](diagrams/scenario-07-invalid-release-url.mmd) |
-| 8 | Musician browses Bands by Genre | [scenario-08-filter-bands-by-genre.mmd](diagrams/scenario-08-filter-bands-by-genre.mmd) |
-| 9 | Musician browses Bands by non-existent Genre | [scenario-09-no-bands-for-genre.mmd](diagrams/scenario-09-no-bands-for-genre.mmd) |
-| 10 | Band manages Instruments | [scenario-10-band-manages-instruments.mmd](diagrams/scenario-10-band-manages-instruments.mmd) |
-| 11 | Musician manages Instruments | [scenario-11-musician-manages-instruments.mmd](diagrams/scenario-11-musician-manages-instruments.mmd) |
-| 12 | Concurrent Event signups at capacity | [scenario-12-concurrent-signups-capacity.mmd](diagrams/scenario-12-concurrent-signups-capacity.mmd) |
-| 13 | Band cancels Event with Signups | [scenario-13-cancel-event-with-signups.mmd](diagrams/scenario-13-cancel-event-with-signups.mmd) |
-| 14 | Band tries to publish Event with invalid date | [scenario-14-invalid-event-date.mmd](diagrams/scenario-14-invalid-event-date.mmd) |
-| 15 | Genre deletion prevented by existing Release | [scenario-15-prevent-genre-deletion.mmd](diagrams/scenario-15-prevent-genre-deletion.mmd) |
+## Active scenario-to-diagram coverage
 
-## Participant consistency
+| Scope | Scenario | Canonical sequence diagram |
+| --- | --- | --- |
+| UC-MUS-001 | 01 — Successful Signup | [scenario-01-signup-success.mmd](diagrams/scenario-01-signup-success.mmd) |
+| UC-MUS-001 | 02 — Duplicate Signup rejected | [scenario-02-duplicate-signup-rejected.mmd](diagrams/scenario-02-duplicate-signup-rejected.mmd) |
+| UC-MUS-001 | 03 — Event capacity reached | [scenario-03-event-full-rejected.mmd](diagrams/scenario-03-event-full-rejected.mmd) |
+| UC-MUS-001 | 04 — Concurrent requests at capacity | [scenario-04-concurrent-signups-capacity.mmd](diagrams/scenario-04-concurrent-signups-capacity.mmd) |
+| Related UC-MUS-010 | R-01 — Successful cancellation | [scenario-01-cancel-signup.mmd](diagrams/related-uc-mus-010/scenario-01-cancel-signup.mmd) |
+| Related UC-MUS-010 | R-02 — Email failure prevents cancellation | [scenario-02-cancel-signup-email-failure.mmd](diagrams/related-uc-mus-010/scenario-02-cancel-signup-email-failure.mmd) |
 
-Participants are grouped into:
-- Domain entities represented in the Task 1 ER model: Musician, Band, Event, Signup, Release, Genre, Instrument, Notification.
-- Persistence adapters/repositories that read or write those entities.
-- Application services and controllers that coordinate requests but do not independently own domain data.
-- External systems, notably Email Service.
-- Human actors such as Musician, Band Member, and Administrator.
+Every Gherkin scenario in the active files has exactly one canonical Mermaid diagram. The four UC-MUS-001 scenarios are the assessed deep-dive; the two UC-MUS-010 scenarios are explicitly tagged and kept separate.
 
-The NotificationService and NotificationRepository operate on the Notification entity added in the Task 1-aligned iteration. EmailService remains an external system rather than a persistent domain entity. WebClient, controllers, services, and Database are interaction/implementation layers, not ER entities.
+## Findings, fixes, and affected files
 
-## Behavioral consistency
+### 1. The specification covered 15 scenarios across unrelated use cases
 
-- Event publication checks Band membership, Band profile completeness, and Event details before persisting a published Event with capacity.
-- Signup creation checks the Musician, published Event, duplicate Signup constraint, and available capacity. Successful Signup creation notifies the owning Band through email and site channels.
-- The capacity boundary is enforced as one atomic create-if-capacity-allows operation. The diagram deliberately avoids prescribing a database vendor or isolation level because the specification does not name one.
-- Event cancellation verifies Band membership, notifies every affected Musician through both channels, deletes related Signups, and finally deletes the Event.
-- Invalid dates, invalid Release URLs, missing Genre matches, and referential-integrity rejection are represented as alternative outcomes.
+**Initial problem:** The previous spec.md mixed Event publication, Release creation, Band and Musician profile management, genre search, Event cancellation, administration, and Signup scenarios. This contradicted the selected UC-MUS-001 deep-dive. Some scenarios also represented actors or behavior outside the selected scope.
 
-## Remaining ambiguities and limitations
+**Fix:** Replaced the specification with UC-MUS-001 only; retained the four requested Signup scenarios. Moved only the FR-008-related UC-MUS-010 cancellation behavior to a separate supporting file and feature. Removed the other whole-system diagrams from the active diagram set.
 
-1. **Notification retention after Signup deletion.** The specification requires Notifications to be recorded and Signups to be deleted but does not define whether Notification records retain a historical Signup identifier, are detached, or are removed. The ER iteration retains the existing Signup-to-Notification relationship without asserting a deletion policy. A later schema-level decision may be needed before implementation.
-2. **Notification delivery status.** The specification requires one Notification per channel but does not define delivery-status values. The Task 3 ER iteration therefore omits a status attribute rather than inventing values such as `sent`, `failed`, or `unread`.
-3. **Capacity validation details.** The specification establishes a signup limit but does not define the capacity type, minimum value, or behavior when capacity is edited below the current Signup count. Those constraints are not invented in the iteration.
-4. **Signup notification on deletion.** FR-008 states that deleting a Signup notifies the owning Band, but the supplied 15 scenarios do not include a standalone Musician-cancels-Signup scenario. The use-case iteration records the requirement; no extra scenario is fabricated.
-5. **Email delivery failure.** The specification does not define whether a failed email blocks Signup creation or Event cancellation. The diagrams show the required email and site channels but do not invent a failure policy.
+**Files:** spec.md, iterations/scenarios.feature, iterations/related-uc-mus-010.md, iterations/related-uc-mus-010.feature, diagrams/*.mmd, diagrams/related-uc-mus-010/*.mmd.
 
-## Diagram quality checks
+### 2. Notification history was coupled to a Signup that is deleted
 
-- Every canonical scenario diagram includes at least one combined fragment.
-- Calls use action-oriented names and include relevant return messages.
-- Participants with work across a combined fragment remain active across the fragment; branch-local participants are activated and deactivated within their branch.
-- The concurrency diagram depicts the required observable result (one success, one capacity rejection) without claiming a specific SQL isolation mechanism.
+**Initial problem:** Notification had a non-null signup_id, while UC-MUS-010 deletes the Signup after notifying its owning Band. A cascading delete would erase the Notification history; a restrictive FK would block cancellation.
 
-## Historical ADR policy
+**Fix:** Made Notification.signup_id nullable with ON DELETE SET NULL, and added required band_id and event_id references. These preserve the notified Band and Event context after Signup deletion. The Task 3 ER iteration and its focused prose specification now describe the same model.
 
-No new ADR is required for changes that simply align Task 1 or Task 2 artifacts with the current Task 3 specification. Existing ADRs are retained as historical records. This audit is a consistency report, not an architectural decision record.
+**Files:** iterations/erDiagram.mmd, iterations/er-spec-update.md, iterations/README.md, iterations/related-uc-mus-010.md.
+
+### 3. Email failure during Signup cancellation had no defined outcome
+
+**Initial problem:** The prior audit identified no delivery-failure policy. Without one, the sequence could delete a Signup even though the Band had not received the required email.
+
+**Fix:** Applied the owner's explicit rule: persist the site Notification first; if Email Service fails, persist the email Notification with status failed, retain the Signup, fail the cancellation request, and schedule no automatic retry. On success, record the email Notification as sent before deleting the Signup. The Gherkin and sequence diagrams cover both outcomes.
+
+**Files:** iterations/requirements-update.md, iterations/use-cases-update.md, iterations/related-uc-mus-010.md, iterations/related-uc-mus-010.feature, iterations/erDiagram.mmd, iterations/er-spec-update.md, diagrams/related-uc-mus-010/*.mmd.
+
+## Sequence semantics and participants
+
+- Duplicate and capacity errors use break fragments because those paths terminate the request; they are not modelled as ordinary alt branches that imply continuation.
+- alt represents mutually exclusive successful outcomes in the concurrent-capacity scenario and channel-specific handling in the cancellation flows.
+- opt represents optional Signup information and the path that proceeds after an initial duplicate check; loop iterates over the two required notification channels in the related cancellation flows; par represents concurrent Signup requests or independent notification channels where shown.
+- Activation bars span combined fragments when a participant remains active; branch-local participants are activated and deactivated within their branch.
+- Musician, Band, Event, Signup, and Notification are persistent domain entities. Repositories, controllers, services, and WebClient are interaction/persistence layers. Email Service is external.
+
+## Explicitly excluded prior findings
+
+- The Administrator scenario was removed; it is not needed to restore an Administrator actor to the Task 2 actor catalogue.
+- Release-publication notification behavior was removed from active scope because it was not required by the selected UC.
+- The former 15-scenario whole-system matrix and its PNG renders are no longer the active Task 3 deliverables.
+- No database vendor, isolation level, or automatic retry mechanism is prescribed.
+
+## Validation
+
+- Scope, Gherkin, ER references, and canonical diagram inventory were cross-checked against one another.
+- Every active scenario has one .mmd source file and action-style messages.
+- Mermaid CLI was not available in the execution environment, so a renderer-based syntax check could not be run. The files were reviewed for Mermaid sequence/ER structure and combined-fragment delimiters; this is not represented as a successful render.
+- Original Task 1 and Task 2 files were not modified.

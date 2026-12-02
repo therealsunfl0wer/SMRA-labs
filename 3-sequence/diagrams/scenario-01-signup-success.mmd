@@ -10,11 +10,13 @@ sequenceDiagram
     participant NS as NotificationService
     participant BR as BandRepository
     participant NR as NotificationRepository
-    participant Email as EmailService
-    Note over M,Email: Scenario 3 - Musician signs up and the Band is notified on both channels
+    participant Email as Email Service
+
+    Note over M,Email: UC-MUS-001 Scenario 01 — successful Signup
+
     M->>UI: submitSignup(eventId, info)
     activate UI
-    UI->>API: POST /events/{eventId}/signups
+    UI->>API: createSignupRequest(eventId, info)
     activate API
     API->>SS: createSignup(musicianId, eventId, info)
     activate SS
@@ -24,17 +26,20 @@ sequenceDiagram
     deactivate MR
     SS->>ER: findPublishedById(eventId)
     activate ER
-    ER-->>SS: Event(band_id, capacity)
+    ER-->>SS: Event(bandId, capacity)
     deactivate ER
     SS->>SR: existsByMusicianAndEvent(musicianId, eventId)
     activate SR
     SR-->>SS: false
     deactivate SR
+    opt optional additional information was supplied
+        SS->>SS: includeAdditionalInfo(info)
+    end
     SS->>SR: createIfCapacityAvailable(eventId, musicianId, info, capacity)
     activate SR
-    SR-->>SS: Signup(id, event_id, musician_id)
+    SR-->>SS: SignupCreated(signupId)
     deactivate SR
-    SS->>NS: notifyBandOfSignup(signupId, bandId)
+    SS->>NS: notifyBandOfSignup(signupId, bandId, eventId)
     activate NS
     NS->>BR: findById(bandId)
     activate BR
@@ -45,19 +50,19 @@ sequenceDiagram
         activate Email
         Email-->>NS: deliveryAccepted(messageId)
         deactivate Email
-        NS->>NR: save(Notification(signupId, channel=email))
+        NS->>NR: save(Notification(signupId, bandId, eventId, email, sent))
         activate NR
         NR-->>NS: Notification(id)
         deactivate NR
     and site channel
-        NS->>NR: save(Notification(signupId, channel=site))
+        NS->>NR: save(Notification(signupId, bandId, eventId, site, recorded))
         activate NR
         NR-->>NS: Notification(id)
         deactivate NR
     end
     NS-->>SS: notificationsRecorded()
     deactivate NS
-    SS-->>API: SignupCreated(signup)
+    SS-->>API: SignupCreated(signupId)
     API-->>UI: 201 Created
     UI-->>M: showSignupConfirmation()
     deactivate SS

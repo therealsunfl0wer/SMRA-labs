@@ -6,12 +6,14 @@ sequenceDiagram
     participant SS as SignupService
     participant ER as EventRepository
     participant SR as SignupRepository
-    Note over M,SR: Scenario 5 - Signup is rejected when Event capacity is reached
-    M->>UI: submitSignup(eventId, info)
+
+    Note over M,SR: UC-MUS-001 Scenario 03 — Event capacity reached
+
+    M->>UI: submitSignup(eventId)
     activate UI
-    UI->>API: POST /events/{eventId}/signups
+    UI->>API: createSignupRequest(eventId)
     activate API
-    API->>SS: createSignup(musicianId, eventId, info)
+    API->>SS: createSignup(musicianId, eventId)
     activate SS
     SS->>ER: findPublishedById(eventId)
     activate ER
@@ -21,20 +23,22 @@ sequenceDiagram
     activate SR
     SR-->>SS: false
     deactivate SR
-    SS->>SR: createIfCapacityAvailable(eventId, musicianId, info, capacity=5)
+    SS->>SR: createIfCapacityAvailable(eventId, musicianId, capacity=5)
     activate SR
-    alt current Signup count is below Event.capacity
-        SR-->>SS: Signup(id)
-        SS-->>API: SignupCreated(id)
-        API-->>UI: 201 Created
-        UI-->>M: showConfirmation()
-    else current Signup count equals Event.capacity
+    break current Signup count has reached Event.capacity
         SR-->>SS: CapacityReached
+        deactivate SR
         SS-->>API: SignupRejected(EVENT_FULL)
         API-->>UI: 409 Conflict
         UI-->>M: showError("Event full")
     end
-    deactivate SR
+    opt capacity remains available
+        SR-->>SS: SignupCreated(signupId)
+        deactivate SR
+        SS-->>API: SignupCreated(signupId)
+        API-->>UI: 201 Created
+        UI-->>M: showSignupConfirmation()
+    end
     deactivate SS
     deactivate API
     deactivate UI

@@ -2,8 +2,8 @@ erDiagram
     Musician {
         int id PK
         string name
-        string email
         string bio
+        string email
     }
     Band {
         int id PK
@@ -21,10 +21,6 @@ erDiagram
         int capacity
         string status
     }
-    Instrument {
-        int id PK
-        string name
-    }
     Signup {
         int id PK
         int event_id FK
@@ -33,8 +29,15 @@ erDiagram
     }
     Notification {
         int id PK
-        int signup_id FK
+        int signup_id FK "nullable; ON DELETE SET NULL"
+        int band_id FK
+        int event_id FK
         string channel
+        string status
+    }
+    Instrument {
+        int id PK
+        string name
     }
     Release {
         int id PK
@@ -51,16 +54,20 @@ erDiagram
 
     Musician }|..o{ Band : belongs
     Musician }o..|{ Instrument : plays
-    Musician ||..o{ Signup : creates
+    Musician ||--o{ Signup : creates
     Musician }|..|{ Genre : performs
-    Band ||..o{ Event : hosts
+    Band ||--o{ Event : hosts
     Band }o..|{ Instrument : utilizes
-    Band ||..o{ Release : owns
+    Band ||--o{ Release : owns
     Band }|..|{ Genre : represents
-    Event ||..o{ Signup : contains
-    Signup ||..o{ Notification : triggers
+    Event ||--o{ Signup : contains
+    Signup o|--o{ Notification : references
+    Band ||--o{ Notification : receives
+    Event ||--o{ Notification : contextualizes
     Release }|..|| Genre : belongs
 
-%% Domain constraint: UNIQUE(Signup.event_id, Signup.musician_id).
-%% Notification.channel is one of: email, site.
-%% The Task 3 specification does not define Notification delivery-status values.
+%% Constraint: UNIQUE(Signup.event_id, Signup.musician_id).
+%% Notification.signup_id is nullable and its FK uses ON DELETE SET NULL.
+%% Notification.channel is email or site.
+%% Email Notification.status is sent or failed; site Notification.status is recorded.
+%% band_id and event_id retain Notification context after Signup deletion.
