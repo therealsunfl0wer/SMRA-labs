@@ -32,7 +32,7 @@
 
 ## Prompt and feedback trail
 
-- Record clarifying questions and user's answers verbatim, quoted exactly as the owner wrote them.
+- Record clarifying questions and user's answers, quoted exactly as the owner wrote them.
 - Do not paraphrase those answers into summaries such as \"The user clarified that…\".
 
 ## Git and pull-request conventions
