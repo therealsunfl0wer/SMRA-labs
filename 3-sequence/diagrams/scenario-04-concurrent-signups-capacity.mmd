@@ -18,6 +18,8 @@ sequenceDiagram
     Note over MA,Email: UC-MUS-001 Scenario 04 — concurrent requests with one place remaining
     Note over SR: createIfCapacityAvailable() arbitrates both requests atomically; no database vendor or isolation level is assumed.
 
+    activate ER
+    activate SR
     par Musician A request
         MA->>UIA: submitSignup(eventId=1)
         activate UIA
@@ -39,23 +41,30 @@ sequenceDiagram
         ER-->>SSB: Event(bandId=3, capacity=5)
         SSB->>SR: createIfCapacityAvailable(1, musicianId=B, capacity=5)
     end
-
-    activate SR
+    deactivate ER
     alt Musician A atomically reserves the final place
         SR-->>SSA: SignupCreated(signupId=21)
         SR-->>SSB: CapacityReached
         SSA->>NS: notifyBandOfSignup(21, bandId=3, eventId=1)
         activate NS
         NS->>BR: findById(3)
+        activate BR
         BR-->>NS: Band(email)
+        deactivate BR
         par email channel
             NS->>Email: sendEmail(Band.email, signupNotice)
+            activate Email
             Email-->>NS: deliveryAccepted(messageId)
+            deactivate Email
             NS->>NR: save(Notification(21, 3, 1, email, sent))
+            activate NR
             NR-->>NS: Notification(id)
+            deactivate NR
         and site channel
             NS->>NR: save(Notification(21, 3, 1, site, recorded))
+            activate NR
             NR-->>NS: Notification(id)
+            deactivate NR
         end
         NS-->>SSA: notificationsRecorded()
         deactivate NS
@@ -71,15 +80,23 @@ sequenceDiagram
         SSB->>NS: notifyBandOfSignup(22, bandId=3, eventId=1)
         activate NS
         NS->>BR: findById(3)
+        activate BR
         BR-->>NS: Band(email)
+        deactivate BR
         par email channel
             NS->>Email: sendEmail(Band.email, signupNotice)
+            activate Email
             Email-->>NS: deliveryAccepted(messageId)
+            deactivate Email
             NS->>NR: save(Notification(22, 3, 1, email, sent))
+            activate NR
             NR-->>NS: Notification(id)
+            deactivate NR
         and site channel
             NS->>NR: save(Notification(22, 3, 1, site, recorded))
+            activate NR
             NR-->>NS: Notification(id)
+            deactivate NR
         end
         NS-->>SSB: notificationsRecorded()
         deactivate NS
