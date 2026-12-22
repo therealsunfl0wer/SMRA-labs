@@ -1,0 +1,87 @@
+@startuml
+title UC-MUS-001 - Sign Up for Event
+
+|Musician|
+start
+:submitSignup(eventId, info);
+
+|WebClient|
+:receive signup request;
+:createSignupRequest(eventId, info)\n[to SignupController];
+
+|SignupController|
+:receive createSignupRequest(...);
+:createSignup(musicianId, eventId, info)\n[to SignupService];
+
+|SignupService|
+:receive createSignup(...);
+:load Musician and published Event\n(including owning Band id and capacity);
+:check existing Signup for Musician-Event pair;
+if (Matching Signup already exists?) then (yes)
+  :result = ALREADY_SIGNED_UP;
+else (no)
+  :createIfUniqueAndCapacityAvailable(...)\n[one atomic capacity-aware action];
+  if (Atomic creation outcome?) then (Created)
+    :Signup persisted;
+    |NotificationService|
+    :receive notifyBandOfSignup(signupId, bandId, eventId);
+    :load owning Band email address;
+    fork
+      :sendEmail(Band.email, signupNotice)\n[to Email Service];
+      |Email Service|
+      :handle sendEmail request;
+      if (Delivery accepted before EMAIL_RESPONSE_TIMEOUT?) then (accepted)
+        :deliveryAccepted(messageId)\n[to NotificationService];
+        |NotificationService|
+        :record exactly one email Notification\nwith status sent;
+      else (not accepted)
+        if (Explicit delivery failure response?) then (failure)
+          |Email Service|
+          :deliveryFailed(reason)\n[to NotificationService];
+          |NotificationService|
+        else (no response by EMAIL_RESPONSE_TIMEOUT)
+          |NotificationService|
+          :treat missing response as failure;
+        endif
+        :record exactly one email Notification\nwith status failed;
+      endif
+    fork again
+      |NotificationService|
+      :record exactly one site Notification\nwith status recorded;
+    end fork
+    :return notificationsRecorded(emailStatus, siteStatus)\n[to SignupService];
+    |SignupService|
+    :result = SignupCreated(signupId);
+  elseif (Atomic creation outcome is CapacityReached?) then (full)
+    |SignupService|
+    :result = EVENT_FULL;
+  else (UniqueConstraintViolation)
+    |SignupService|
+    :result = ALREADY_SIGNED_UP;
+  endif
+endif
+
+|SignupService|
+if (Signup result is created?) then (created)
+  :return SignupCreated(signupId)\n[to SignupController];
+  |SignupController|
+  :receive SignupCreated(signupId);
+  :return 201 Created\n[to WebClient];
+  |WebClient|
+  :receive 201 Created;
+  :showSignupConfirmation();
+  |Musician|
+  :receive Signup confirmation;
+else (rejected)
+  :return SignupRejected(reason)\n[to SignupController];
+  |SignupController|
+  :receive SignupRejected(reason);
+  :return 409 Conflict\n[to WebClient];
+  |WebClient|
+  :receive 409 Conflict;
+  :showError("Already signed up for this event"\nor "Event full");
+  |Musician|
+  :receive Signup rejection;
+endif
+stop
+@enduml
